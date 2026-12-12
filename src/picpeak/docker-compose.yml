@@ -1,0 +1,138 @@
+version: "3.8"
+
+services:
+  __APP_ID__:
+    # PicPeak v3.212.4 is a self-hosted
+    # photo gallery for photographers
+    # and events: password-protected,
+    # expiring client galleries, guest
+    # uploads, favourites and ZIP
+    # downloads. Packaged unmodified
+    # from the upstream author's Docker
+    # Hub all-in-one image
+    # picpeak/aio:v3.212.4,
+    # version-pinned for amd64 and
+    # arm64 (verified from the Docker
+    # Hub API), not a floating tag.
+    # The AIO image runs the whole app
+    # as one process with SQLite; no
+    # separate PostgreSQL, Redis or ML
+    # sidecar is needed or included.
+    # Licence: MIT (upstream LICENSE
+    # bundled verbatim as
+    # upstream-LICENSE.txt); PicPeak
+    # is a project of paul and
+    # contributors.
+    image: picpeak/aio:v3.212.4
+    container_name: __APP_ID__
+    restart: unless-stopped
+    # One mount: the app data folder
+    # is /data in the container. It
+    # holds db/ (the SQLite database,
+    # the generated jwt.secret, mode
+    # 600, and the one-time
+    # SETUP_TOKEN before first setup),
+    # storage/ (photos and thumbnails),
+    # logs/ and backup/. Privacy:
+    # deleting the app data folder
+    # deletes the database, photos,
+    # secret and backups together.
+    # Back up the whole folder: the
+    # built-in backup does not include
+    # jwt.secret, and losing it signs
+    # out every admin session and
+    # gallery link. Keep copies of
+    # this folder private.
+    volumes:
+      - /Volume1/DockerAppData/__APP_ID__/data:/data
+    # Web UI: http://<NAS>:18640/
+    # (3000 inside the container). No
+    # other port is published.
+    # Authentication, verified live:
+    # there is no fixed, default or
+    # demo account. On first start,
+    # open http://<NAS>:18640/admin
+    # and create the admin account in
+    # the browser setup. The setup
+    # asks for a one-time token: read
+    # it from data/db/SETUP_TOKEN in
+    # the app data folder with the
+    # TOS file manager (mode 600; it
+    # is deliberately not printed to
+    # the container log). Finish setup
+    # immediately after installing;
+    # the token is single-use, is
+    # deleted once the admin exists,
+    # and stops working after that.
+    # Galleries require a password by
+    # default and guest uploads are
+    # off unless you enable them per
+    # gallery, but anyone with a
+    # gallery link and its password
+    # can view and download that
+    # gallery. Do not publish port
+    # 18640 directly to the internet;
+    # for public access put a TLS
+    # reverse proxy in front.
+    ports:
+      - "18640:3000"
+    # No secret is written in this
+    # file; the JWT secret is
+    # generated per installation into
+    # db/jwt.secret (mode 600) and is
+    # never printed to the log.
+    # COOKIE_SECURE=auto is the
+    # upstream AIO default for plain
+    # HTTP on a LAN; behind a TLS
+    # reverse proxy, set it to true.
+    # Third-party API disclosure: no
+    # external connection is made by
+    # default at startup, and there
+    # is no telemetry. Optional
+    # integrations stay off until you
+    # configure them yourself in the
+    # admin settings: SMTP/IMAP mail,
+    # S3-compatible storage or backup
+    # destinations, rsync backups,
+    # webhooks, OIDC single sign-on,
+    # reCAPTCHA, Umami analytics and
+    # Stripe/Snipcart photo payments;
+    # only then are the relevant
+    # messages, photos or payment
+    # data sent to the provider you
+    # chose. Face grouping needs the
+    # separate upstream ML sidecar,
+    # which is not included here.
+    environment:
+      - TZ=${TZ:-Asia/Shanghai}
+      - COOKIE_SECURE=auto
+    # user: "0:0" is DELIBERATE and
+    # only for startup: the upstream
+    # entrypoint must start as root to
+    # give /data to the nodejs user
+    # (uid 1001), then it drops
+    # privileges with su-exec and the
+    # app itself runs as uid 1001,
+    # not root (entrypoint verified).
+    # No privileged mode, no extra
+    # capabilities and no docker
+    # socket are needed.
+    user: "0:0"
+    # Healthcheck: probe the app's
+    # own /api/health route with the
+    # node runtime already in the
+    # image (verified live: HTTP 200
+    # {"status":"ok"}). The probe
+    # only talks to 127.0.0.1 inside
+    # the container.
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+
+x-app-meta:
+  web:
+    port: 18640
+    protocol: http
