@@ -106,18 +106,21 @@ services:
     environment:
       - TZ=${TZ:-Asia/Shanghai}
       - COOKIE_SECURE=auto
-    # user: "0:0" is DELIBERATE and
-    # only for startup: the upstream
-    # entrypoint must start as root to
-    # give /data to the nodejs user
-    # (uid 1001), then it drops
-    # privileges with su-exec and the
-    # app itself runs as uid 1001,
-    # not root (entrypoint verified).
-    # No privileged mode, no extra
+    # Non-root (V1 rectification):
+    # the upstream entrypoint
+    # (wait-for-db.sh) detects a
+    # non-root start and proceeds
+    # directly after a writability
+    # preflight on /data (which
+    # the installer gives to the
+    # nodejs user, uid 1001), and
+    # the app itself runs as uid
+    # 1001, never as root
+    # (entrypoint verified). No
+    # privileged mode, no extra
     # capabilities and no docker
     # socket are needed.
-    user: "0:0"
+    user: "1001:1001"
     # Healthcheck: probe the app's
     # own /api/health route with the
     # node runtime already in the
